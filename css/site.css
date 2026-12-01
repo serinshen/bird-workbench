@@ -131,8 +131,6 @@ textarea { font: inherit; color: inherit; }
   background: var(--sage);
 }
 
-#nav-cards::after { content: " ↗"; font-size: 0.85em; }
-
 #nav-cards { margin-top: 12px; }
 
 .counts {

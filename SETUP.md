@@ -68,6 +68,14 @@ node scripts/remap-taxonomy.mjs --remote --confirm-remote
 
 迁移会原样复制照片，不重新加水印。`WBWM:@SerinS` 仍在文件里。
 
+## 晨间物种卡
+
+`/species-archive/` 由这个 Worker 挂载 `serinshen/species-archive` 的 `main`，读的是 `https://raw.githubusercontent.com/serinshen/species-archive/main/` 上的文件。卡片页面、样式和照片都留在那个路径下，不进工作台的路由。
+
+部署现有的 Worker 之后，`https://birdingportfolio.top/species-archive/` 和 `https://www.birdingportfolio.top/species-archive/` 会打开现在的图鉴。不要为此再开一个 Worker，不要换成付费计划，也不要在 `wrangler.jsonc` 里加自定义域名。本仓库的 GitHub Pages 继续保持关闭。
+
+野生小助手仍把每周新卡提交到 species-archive 的 `main`。本仓库不保存那些文件。新卡在提交后大约五到十分钟内出现在正式域名上。
+
 ## 本地没有 Cloudflare 账号时
 
 `wrangler dev` 和 `--local` 可以在这台机器上跑 D1 / R2。`wrangler deploy`、`--remote` 和任何 `*.workers.dev` 预览地址都要账号，不能在没有凭证时做出来。
