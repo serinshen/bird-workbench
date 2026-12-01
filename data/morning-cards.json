@@ -1,5 +1,30 @@
 [
   {
+    "id": "2026-11-22-great-hornbill",
+    "scientificName": "Buceros bicornis",
+    "zh": "双角犀鸟"
+  },
+  {
+    "id": "2026-11-21-swan-goose",
+    "scientificName": "Anser cygnoides",
+    "zh": "鸿雁"
+  },
+  {
+    "id": "2026-11-20-white-bellied-heron",
+    "scientificName": "Ardea insignis",
+    "zh": "白腹鹭"
+  },
+  {
+    "id": "2026-11-19-yellow-breasted-bunting",
+    "scientificName": "Schoeniclus aureolus",
+    "zh": "黄胸鹀"
+  },
+  {
+    "id": "2026-11-18-sociable-lapwing",
+    "scientificName": "Vanellus gregarius",
+    "zh": "黄颊麦鸡"
+  },
+  {
     "id": "2026-11-17-spoon-billed-sandpiper",
     "scientificName": "Calidris pygmaea",
     "zh": "勺嘴鹬"
