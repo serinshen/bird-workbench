@@ -1,4 +1,6 @@
 // One Worker: JSON API, photo bytes from R2, static files from the asset binding.
+// /species-archive/ is the morning-card archive mounted from serinshen/species-archive
+// main. Those files stay their own pages; this worker does not render the cards.
 // Secrets (wrangler secret / .dev.vars only, never the repo):
 //   SESSION_SECRET, ALLOWED_EMAIL, RESEND_API_KEY, RESEND_FROM
 // An empty ALLOWED_EMAIL fails closed: the login form still renders, sign-in does not.
@@ -726,10 +728,140 @@ async function handleHealth(env) {
   });
 }
 
+// File names in the archive are ASCII slugs. Reject anything else before fetching.
+const ARCHIVE_PREFIX = "/species-archive";
+const ARCHIVE_RAW = "https://raw.githubusercontent.com/serinshen/species-archive/main/";
+const ARCHIVE_CACHE_SECONDS = 300;
+const ARCHIVE_TYPES = {
+  css: "text/css; charset=utf-8",
+  gif: "image/gif",
+  html: "text/html; charset=utf-8",
+  jpeg: "image/jpeg",
+  jpg: "image/jpeg",
+  js: "text/javascript; charset=utf-8",
+  json: "application/json; charset=utf-8",
+  png: "image/png",
+  webp: "image/webp",
+};
+
+function archiveType(file) {
+  const dot = file.lastIndexOf(".");
+  if (dot < 1 || dot === file.length - 1) return "";
+  return ARCHIVE_TYPES[file.slice(dot + 1).toLowerCase()] || "";
+}
+
+export function archiveAsset(pathname) {
+  if (pathname === ARCHIVE_PREFIX) return { redirect: ARCHIVE_PREFIX + "/" };
+  if (!pathname.startsWith(ARCHIVE_PREFIX + "/")) return null;
+  let rel = pathname.slice(ARCHIVE_PREFIX.length + 1);
+  if (rel === "") rel = "index.html";
+  else {
+    try {
+      rel = decodeURIComponent(rel);
+    } catch (err) {
+      return { notFound: true };
+    }
+  }
+  if (!/^[A-Za-z0-9._/-]+$/.test(rel)) return { notFound: true };
+  const parts = rel.split("/");
+  if (parts.some((part) => !part || part === "." || part === "..")) return { notFound: true };
+  const type = archiveType(rel);
+  if (!type) return { notFound: true };
+  const upstream = ARCHIVE_RAW + parts.map((part) => encodeURIComponent(part)).join("/");
+  return { file: rel, type, upstream };
+}
+
+function archiveUpstreamOk(value) {
+  try {
+    const parsed = new URL(value);
+    return parsed.origin === "https://raw.githubusercontent.com" && parsed.pathname.startsWith("/serinshen/species-archive/main/");
+  } catch (err) {
+    return false;
+  }
+}
+
+function archiveDocumentHeaders(type) {
+  const headers = new Headers();
+  headers.set("Content-Type", type);
+  headers.set("Cache-Control", "public, max-age=" + ARCHIVE_CACHE_SECONDS);
+  headers.set("X-Content-Type-Options", "nosniff");
+  headers.set("Referrer-Policy", "no-referrer");
+  // Same origin as the workbench, so block this page from calling /api.
+  // The archive's own scripts, stylesheet, and photos are still allowed.
+  headers.set(
+    "Content-Security-Policy",
+    "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+  );
+  return headers;
+}
+
+async function discardBody(response) {
+  if (response && response.body) {
+    try {
+      await response.body.cancel();
+    } catch (err) {
+      /* already closed */
+    }
+  }
+}
+
+async function handleArchive(request, ctx) {
+  const url = new URL(request.url);
+  const asset = archiveAsset(url.pathname);
+  if (!asset) return text("没有这个文件。", 404);
+  if (request.method !== "GET" && request.method !== "HEAD") return text("晨间物种卡只供阅读。", 405);
+  if (asset.redirect) {
+    return new Response(null, {
+      status: 301,
+      headers: {
+        Location: asset.redirect + url.search,
+        "Cache-Control": "public, max-age=3600",
+      },
+    });
+  }
+  if (asset.notFound || !archiveUpstreamOk(asset.upstream)) return text("没有这个文件。", 404);
+
+  if (request.method === "GET" && typeof caches !== "undefined") {
+    try {
+      const hit = await caches.default.match(new Request(asset.upstream));
+      if (hit) return hit;
+    } catch (err) {
+      /* fetch the file */
+    }
+  }
+
+  let upstream;
+  try {
+    upstream = await fetch(asset.upstream, { method: "GET", redirect: "manual" });
+  } catch (err) {
+    return text("晨间物种卡暂时没有打开。", 502);
+  }
+  if (!archiveUpstreamOk(upstream.url) || upstream.status !== 200) {
+    await discardBody(upstream);
+    return text(upstream.status === 404 ? "没有这个文件。" : "晨间物种卡暂时没有打开。", upstream.status === 404 ? 404 : 502);
+  }
+
+  const headers = archiveDocumentHeaders(asset.type);
+  if (request.method === "HEAD") {
+    await discardBody(upstream);
+    return new Response(null, { status: 200, headers });
+  }
+  const response = new Response(upstream.body, { status: 200, headers });
+  if (ctx && typeof caches !== "undefined") {
+    try {
+      ctx.waitUntil(caches.default.put(new Request(asset.upstream), response.clone()).catch(() => {}));
+    } catch (err) {
+      /* response still returns */
+    }
+  }
+  return response;
+}
+
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
     try {
+      if (archiveAsset(url.pathname)) return await handleArchive(request, ctx);
       if (url.pathname === "/api/health" && request.method === "GET") return await handleHealth(env);
       if (url.pathname === "/api/session" && request.method === "GET") return await handleSession(request, env);
       if (url.pathname === "/api/auth/request" && request.method === "POST") return await handleAuthRequest(request, env);

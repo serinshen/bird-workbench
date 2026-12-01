@@ -4,9 +4,13 @@
 
 正在用的页面从 Cloudflare Worker 读记录、手记和照片。git 里的 `data/observations.json`、`data/notes.json` 和 `photos/` 是备份。登录只用邮箱里的一次性登录码或链接，详见 [SETUP.md](SETUP.md)。
 
-线上的 GitHub Pages 仍是改动之前的站点：<https://serinshen.github.io/bird-workbench/>。这次改动不发布到那里。
+工作台的 GitHub Pages 保持关闭（源分支 None）。<https://serinshen.github.io/bird-workbench/> 打不开，这次改动也不发布到那里。
 
-晨间物种卡是另一个站点，只从侧栏和物种页链出去：<https://serinshen.github.io/species-archive/>。鸟况周报的目录在 `#/weekly`，点标题进入 `#/weekly/1` 这样的一期。各期写在 `data/weekly-issues.json`。正文是手写的公开鸟况，不从观察记录生成。第一期覆盖 2026-11-13 至 2026-11-19，刊期 2026-11-20。
+晨间物种卡仍是独立的静态归档，不进工作台页面。Worker 从 [species-archive](https://github.com/serinshen/species-archive) 的 `main` 读取文件，挂在 `/species-archive/`。正式地址是 <https://birdingportfolio.top/species-archive/>，`www.birdingportfolio.top` 上是同一路径。单卡仍用原来的 `#` 加卡片 id，例如 `#2026-11-17-spoon-billed-sandpiper`。侧栏和物种页链到这个路径。`data/morning-cards.json` 只存卡片 id、学名和中文名；物种页用 id 拼链接，文件里没有图鉴网址。
+
+野生小助手继续把新卡提交到 species-archive 的 `main`：照片、`data/cards.json`、`js/cards-data.js`，以及需要改无脚本后备时的 `index.html`。不要把这些文件拷进本仓库，也不必为每一张新卡部署工作台。挂载的缓存和 raw.githubusercontent.com 的缓存各大约五分钟，所以新卡提交后可能要五到十分钟才出现在正式域名上。某张卡要出现在物种页时，才把对应的 `{id, scientificName, zh}` 写进 `data/morning-cards.json` 并部署。文件名保持现在的英文、数字、点和横线。旧的 `https://serinshen.github.io/species-archive/` 跳转还要在 species-archive 仓库里做，不能在这个仓库完成。
+
+鸟况周报的目录在 `#/weekly`，点标题进入 `#/weekly/1` 这样的一期。各期写在 `data/weekly-issues.json`。正文是手写的公开鸟况，不从观察记录生成。第一期覆盖 2026-11-13 至 2026-11-19，刊期 2026-11-20。
 
 ## 数据
 

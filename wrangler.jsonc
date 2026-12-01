@@ -3,12 +3,13 @@
   "name": "bird-workbench",
   "main": "worker/index.js",
   "compatibility_date": "2026-11-01",
-  // Serves the static site and /api + /media. Do not attach a production custom domain here.
+  // Serves the static site, /api, /media, and the mounted archive at /species-archive/.
+  // Do not attach a production custom domain here. Do not publish this repo with GitHub Pages.
   "workers_dev": true,
   "assets": {
     "directory": ".",
     "binding": "ASSETS",
-    "run_worker_first": ["/api/*", "/media/*"]
+    "run_worker_first": ["/api/*", "/media/*", "/species-archive", "/species-archive/*"]
   },
   "d1_databases": [
     {

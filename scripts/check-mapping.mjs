@@ -6,7 +6,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { mapDetection, mapRecord, mapSuspicious } from "./record-map.mjs";
 import { buildStatements, heldNames } from "./remap-taxonomy.mjs";
-import { recordFrom } from "../worker/index.js";
+import { archiveAsset, recordFrom } from "../worker/index.js";
 
 const require = createRequire(import.meta.url);
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -237,12 +237,38 @@ assert(fromRow.suspicious === true, "suspicious flag");
 assert(!fromRow.uploadedAt, "null uploaded_at stays unset");
 assert(!recordFrom({ ...d1Row, weather_light: "" }).weatherLight, "blank weather_light stays hidden");
 
+const archiveIndex = archiveAsset("/species-archive/");
+assert(archiveIndex && archiveIndex.file === "index.html" && archiveIndex.type.startsWith("text/html"), "archive index");
+assert(archiveIndex.upstream === "https://raw.githubusercontent.com/serinshen/species-archive/main/index.html", "archive origin");
+assert(archiveAsset("/species-archive").redirect === "/species-archive/", "archive slash redirect");
+assert(archiveAsset("/species-archive/index.html").upstream.endsWith("/index.html"), "archive index file");
+const archiveCss = archiveAsset("/species-archive/css/styles.css");
+assert(archiveCss && archiveCss.type.startsWith("text/css") && archiveCss.upstream.endsWith("/css/styles.css"), "archive css");
+assert(archiveAsset("/species-archive/js/app.js").type.startsWith("text/javascript"), "archive script");
+assert(archiveAsset("/species-archive/images/osprey.jpg").type === "image/jpeg", "archive jpeg");
+assert(archiveAsset("/species-archive/%2e%2e/worker/index.js").notFound, "archive rejects encoded dot segments");
+assert(archiveAsset("/species-archive/css/../../worker/index.js").notFound, "archive rejects traversal");
+assert(archiveAsset("/species-archive/..%2fworker/index.js").notFound, "archive rejects encoded slash");
+assert(archiveAsset("/api/health") == null, "archive does not claim the api");
+assert(archiveAsset("/species-archive-extra") == null, "archive prefix is exact");
+assert(archiveAsset("/media/photos/a.jpg") == null, "archive does not claim media");
+const wranglerText = readFileSync(join(root, "wrangler.jsonc"), "utf8");
+assert(wranglerText.includes('"/species-archive"') && wranglerText.includes('"/species-archive/*"'), "worker handles the archive path");
+assert(!wranglerText.includes("routes"), "wrangler does not add a custom-domain route");
+assert(!existsSyncSafe(join(root, "CNAME")), "no pages CNAME");
+assert(!existsSyncSafe(join(root, ".github/workflows/pages.yml")), "no pages workflow");
+
 const uiFiles = ["index.html", "js/app.js", "js/api.js", "js/crop.js", "js/config.js", "css/site.css"];
 const banned = ["钟点未记", "已观察", "仓库", "看到+听到", "看到或听到", "中文名空缺", "置信", "GitHub", "oauth", "Ov23li", "client_secret", "GITHUB_CLIENT"];
 for (const file of uiFiles) {
   const text = readFileSync(join(root, file), "utf8");
   for (const word of banned) assert(!text.includes(word), file + " contains " + word);
 }
+assert(readFileSync(join(root, "index.html"), "utf8").includes('href="/species-archive/"'), "sidebar archive path");
+assert(!readFileSync(join(root, "index.html"), "utf8").includes("github.io/species-archive"), "sidebar archive host");
+assert(readFileSync(join(root, "js/app.js"), "utf8").includes('"/species-archive/#"'), "species archive path");
+assert(!readFileSync(join(root, "js/app.js"), "utf8").includes("github.io/species-archive"), "species archive host");
+assert(!readFileSync(join(root, "css/site.css"), "utf8").includes("#nav-cards::after"), "archive link stays on this site");
 assert(readFileSync(join(root, "js/config.js"), "utf8").includes('apiOrigin: ""'), "public config");
 assert(!readFileSync(join(root, "worker/index.js"), "utf8").includes("Ov23li"), "worker still has the old client id");
 assert(!existsSyncSafe(join(root, "oauth/worker.js")), "oauth worker should be gone");

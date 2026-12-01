@@ -1389,9 +1389,7 @@
       root.append(el("p", {}, [
         el("a", {
           class: "out",
-          href: "https://serinshen.github.io/species-archive/#" + card.id,
-          target: "_blank",
-          rel: "noopener noreferrer",
+          href: "/species-archive/#" + card.id,
         }, ["晨间物种卡 · " + card.zh]),
       ]));
     }
