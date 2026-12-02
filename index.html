@@ -16,27 +16,22 @@
 <body>
   <div class="shell">
     <aside class="side">
-      <p class="eyebrow">Serin · field notes</p>
-      <h1 class="site-title">观鸟工作台</h1>
-      <svg class="rule" viewBox="0 0 120 8" aria-hidden="true">
-        <path d="M1 5.2 C 18 2, 28 7, 46 4.5 S 78 2, 119 5" fill="none" stroke="#7A9B76" stroke-width="1.4" stroke-linecap="round"/>
-      </svg>
-      <p class="tax" id="tax-label">AviList v2026</p>
-      <nav class="nav" aria-label="站点">
-        <a href="#/" id="nav-index">观鸟名录</a>
-        <a href="#/photos" id="nav-photos">影像记录</a>
-        <a href="/species-archive/" id="nav-cards" class="nav-extra">晨间物种卡</a>
-        <a href="#/weekly" id="nav-weekly" class="nav-extra">鸟况周报</a>
-      </nav>
-      <div id="session"></div>
+      <div class="side-head">
+        <p class="eyebrow">MY BIRDING NOTEBOOK</p>
+        <h1 class="site-title">观鸟工作台</h1>
+        <nav class="nav" aria-label="站点">
+          <a href="#/" id="nav-index"><img class="nav-owl" src="img/nav-owl.png" alt="" width="21" height="24"><span>观鸟名录</span></a>
+          <a href="#/photos" id="nav-photos"><img class="nav-owl" src="img/nav-owl.png" alt="" width="21" height="24"><span>影像记录</span></a>
+          <a href="/species-archive/" id="nav-cards"><img class="nav-owl" src="img/nav-owl.png" alt="" width="21" height="24"><span>物种卡片</span></a>
+          <a href="#/weekly" id="nav-weekly"><img class="nav-owl" src="img/nav-owl.png" alt="" width="21" height="24"><span>鸟况周报</span></a>
+        </nav>
+      </div>
       <ul class="counts">
-        <li><span>种数</span><b id="count-total">…</b></li>
-        <li><span>已发现</span><b id="count-seen">…</b></li>
-        <li><span>仅听到</span><b id="count-heard">…</b></li>
-        <li><span>未发现</span><b id="count-unseen">…</b></li>
-        <li><span>中国可记录</span><b id="count-china">…</b></li>
+        <li><span>世界总鸟种数</span><b id="count-total">…</b></li>
+        <li><span>中国总鸟种数</span><b id="count-china">…</b></li>
+        <li><span>我已发现</span><b id="count-seen">…</b></li>
       </ul>
-      <p class="count-note">已发现只统计观察方式为看到的物种。仅听到不计入已发现。状态都由记录推导。种数和这三项随当前筛选变化。</p>
+      <div id="session"></div>
     </aside>
     <main class="main">
       <p id="login-note" class="login-note" role="status" hidden></p>
@@ -46,19 +41,32 @@
             <span>检索</span>
             <input id="q" type="search" placeholder="中文名、英文名或拉丁名" autocomplete="off" spellcheck="false" enterkeyhint="search">
           </label>
+          <label class="search region-search">
+            <span>地区</span>
+            <input id="region" type="search" aria-label="地区" placeholder="省、市、国家或地点" autocomplete="off" spellcheck="false" enterkeyhint="search">
+          </label>
         </div>
         <p id="banner" class="banner" hidden></p>
         <div class="filters">
           <label>目 <select id="order" aria-label="目"></select></label>
           <label>科 <select id="family" aria-label="科" disabled></select></label>
           <label>属 <select id="genus" aria-label="属" disabled></select></label>
-          <div id="seen-filter" class="seg" role="group" aria-label="观察状态">
-            <button type="button" data-seen="all" aria-pressed="true">全部</button>
-            <button type="button" data-seen="seen" aria-pressed="false">已发现</button>
-            <button type="button" data-seen="heard" aria-pressed="false">仅听到</button>
-            <button type="button" data-seen="unseen" aria-pressed="false">未发现</button>
-          </div>
+          <label>状态
+            <select id="seen-filter" aria-label="观察状态">
+              <option value="all">全部</option>
+              <option value="seen">已发现</option>
+              <option value="heard">仅听到</option>
+              <option value="unseen">未发现</option>
+            </select>
+          </label>
           <label class="check"><input type="checkbox" id="china-only"> 中国可记录</label>
+          <label class="check"><input type="checkbox" id="suspicious-only"> 可疑</label>
+          <label>排序
+            <select id="sort" aria-label="排序">
+              <option value="tax">分类顺序</option>
+              <option value="newest">最近观察</option>
+            </select>
+          </label>
           <button type="button" id="clear" hidden>清除筛选</button>
         </div>
         <div class="result-row">

@@ -21,7 +21,7 @@
     holdScroll: false,
     filtered: [],
     filterGen: 0,
-    filters: { q: "", order: "", family: "", genus: "", seen: "all", china: false },
+    filters: { q: "", order: "", family: "", genus: "", seen: "all", china: false, region: "", suspicious: false, sort: "tax" },
     user: null,
     shareActive: false,
     loginEmail: "",
@@ -107,12 +107,38 @@
     return mapped || name;
   }
 
+  function recordFilters() {
+    return {
+      region: (state.filters.region || "").trim(),
+      suspicious: !!state.filters.suspicious,
+    };
+  }
+
+  function recordFilterActive() {
+    const filters = recordFilters();
+    return !!(filters.region || filters.suspicious);
+  }
+
+  function recordFilterNote() {
+    const filters = recordFilters();
+    const bits = [];
+    if (filters.region) bits.push("地区「" + filters.region + "」");
+    if (filters.suspicious) bits.push("可疑");
+    if (!bits.length) return "";
+    return "只显示" + bits.join("、") + "的观察记录。";
+  }
+
+  function visibleFor(sci) {
+    return window.WBRecords.visibleRecords(state.bySci.get(resolveSci(sci)) || [], recordFilters());
+  }
+
   function recordsFor(sci) {
-    return (state.bySci.get(resolveSci(sci)) || []).slice().sort((a, b) => compareKey(sortKey(a), sortKey(b)));
+    return visibleFor(sci).slice().sort((a, b) => compareKey(sortKey(a), sortKey(b)));
   }
 
   function speciesInScope() {
     const filters = state.filters;
+    const gate = recordFilterActive();
     const out = [];
     for (const sp of state.species) {
       if (filters.order !== "" && sp.order !== filters.order) continue;
@@ -120,13 +146,22 @@
       if (filters.genus !== "" && sp.genus !== filters.genus) continue;
       if (filters.china && !sp.china) continue;
       if (!matches(sp, filters.q)) continue;
+      if (gate && !visibleFor(sp.sci).length) continue;
       out.push(sp);
     }
     return out;
   }
 
   function census() {
-    return window.WBRecords.tally(speciesInScope(), state.bySci);
+    const list = speciesInScope();
+    if (!recordFilterActive()) return window.WBRecords.tally(list, state.bySci);
+    const map = new Map();
+    for (const sp of list) map.set(sp.sci, visibleFor(sp.sci));
+    return window.WBRecords.tally(list, map);
+  }
+
+  function lifeCensus() {
+    return window.WBRecords.tally(state.species, state.bySci);
   }
 
   function reindexRecords() {
@@ -194,14 +229,15 @@
     const host = document.getElementById("session");
     host.replaceChildren();
     if (state.user) {
-      host.append(
-        el("span", { class: "who" }, [state.user.email]),
-        el("button", { type: "button", id: "logout" }, ["退出"]),
-        el("button", { type: "button", id: "copy-share", class: "text-btn" }, ["复制只读链接"])
-      );
+      const actions = el("div", { class: "session-actions" });
       if (state.shareActive) {
-        host.append(el("button", { type: "button", id: "revoke-share", class: "text-btn" }, ["停用只读链接"]));
+        actions.append(el("button", { type: "button", id: "revoke-share", class: "text-btn" }, ["停用只读链接"]));
       }
+      actions.append(
+        el("button", { type: "button", id: "copy-share" }, ["复制只读链接"]),
+        el("button", { type: "button", id: "logout" }, ["退出"])
+      );
+      host.append(el("span", { class: "who" }, [state.user.email]), actions);
       host.querySelector("#logout").addEventListener("click", logout);
       host.querySelector("#copy-share").addEventListener("click", copyShare);
       const revoke = host.querySelector("#revoke-share");
@@ -332,34 +368,33 @@
     }
   }
 
+  function seenOption(value) {
+    return document.querySelector('#seen-filter option[value="' + value + '"]');
+  }
+
   function renderCounts() {
-    const seenBtn = document.querySelector('#seen-filter button[data-seen="seen"]');
-    const heardBtn = document.querySelector('#seen-filter button[data-seen="heard"]');
-    const unseenBtn = document.querySelector('#seen-filter button[data-seen="unseen"]');
+    const seenOpt = seenOption("seen");
+    const heardOpt = seenOption("heard");
+    const unseenOpt = seenOption("unseen");
+    document.getElementById("count-total").textContent = state.species.length ? comma(state.species.length) : "—";
     if (!state.libraryOk) {
-      document.getElementById("count-total").textContent = "—";
       document.getElementById("count-seen").textContent = "—";
-      document.getElementById("count-heard").textContent = "—";
-      document.getElementById("count-unseen").textContent = "—";
-      if (seenBtn) seenBtn.textContent = "已发现";
-      if (heardBtn) heardBtn.textContent = "仅听到";
-      if (unseenBtn) unseenBtn.textContent = "未发现";
+      if (seenOpt) seenOpt.textContent = "已发现";
+      if (heardOpt) heardOpt.textContent = "仅听到";
+      if (unseenOpt) unseenOpt.textContent = "未发现";
       return;
     }
+    const life = lifeCensus();
+    document.getElementById("count-seen").textContent = comma(life.seen);
     const counts = census();
-    const scope = speciesInScope().length;
-    document.getElementById("count-total").textContent = comma(scope);
-    document.getElementById("count-seen").textContent = comma(counts.seen);
-    document.getElementById("count-heard").textContent = comma(counts.heard);
-    document.getElementById("count-unseen").textContent = comma(counts.unseen);
-    if (seenBtn) seenBtn.textContent = "已发现 " + comma(counts.seen);
-    if (heardBtn) heardBtn.textContent = "仅听到 " + comma(counts.heard);
-    if (unseenBtn) unseenBtn.textContent = "未发现 " + comma(counts.unseen);
+    if (seenOpt) seenOpt.textContent = "已发现 " + comma(counts.seen);
+    if (heardOpt) heardOpt.textContent = "仅听到 " + comma(counts.heard);
+    if (unseenOpt) unseenOpt.textContent = "未发现 " + comma(counts.unseen);
   }
 
   function renderRecent() {
     const host = document.getElementById("recent");
-    const picks = window.WBRecords.recentSpecies(state.records, 5);
+    const picks = window.WBRecords.recentSpecies(window.WBRecords.visibleRecords(state.records, recordFilters()), 5);
     host.replaceChildren();
     if (!picks.length) {
       host.hidden = true;
@@ -426,7 +461,7 @@
   }
 
   function renderRow(sp) {
-    const status = window.WBRecords.statusForRecords(state.bySci.get(sp.sci));
+    const status = window.WBRecords.statusForRecords(visibleFor(sp.sci));
     const zh = sp.zh || "（无中文名）";
     const row = el("a", {
       class: "sp" + (status === "seen" ? " is-seen" : status === "heard" ? " is-heard" : "") + (sp.missingZh ? " is-blank" : ""),
@@ -482,27 +517,26 @@
 
   function recompute(resetScroll) {
     const filters = state.filters;
-    const out = [];
-    for (const sp of state.species) {
-      if (filters.order !== "" && sp.order !== filters.order) continue;
-      if (filters.family !== "" && sp.family !== filters.family) continue;
-      if (filters.genus !== "" && sp.genus !== filters.genus) continue;
-      if (filters.china && !sp.china) continue;
-      const status = window.WBRecords.statusForRecords(state.bySci.get(sp.sci));
+    let out = [];
+    for (const sp of speciesInScope()) {
+      const status = window.WBRecords.statusForRecords(visibleFor(sp.sci));
       if (filters.seen === "seen" && status !== "seen") continue;
       if (filters.seen === "heard" && status !== "heard") continue;
       if (filters.seen === "unseen" && status !== "unseen") continue;
-      if (!matches(sp, filters.q)) continue;
       out.push(sp);
+    }
+    if (filters.sort === "newest") {
+      out = window.WBRecords.sortByNewestObservation(out, (sp) => visibleFor(sp.sci));
     }
     state.filtered = out;
     state.filterGen += 1;
     const view = document.getElementById("index-view");
     if (resetScroll && view) view.scrollTop = 0;
     document.getElementById("result-count").textContent = comma(out.length) + " 种 · " + state.tax;
-    const active = filters.q || filters.order !== "" || filters.family !== "" || filters.genus !== "" || filters.seen !== "all" || filters.china;
+    const active = filters.q || filters.order !== "" || filters.family !== "" || filters.genus !== "" || filters.seen !== "all" || filters.china || recordFilterActive();
     document.getElementById("clear").hidden = !active;
     renderCounts();
+    renderRecent();
     paintRows(true);
   }
 
@@ -546,13 +580,14 @@
   }
 
   function clearFilters() {
-    state.filters = { q: "", order: "", family: "", genus: "", seen: "all", china: false };
+    const sort = state.filters.sort === "newest" ? "newest" : "tax";
+    state.filters = { q: "", order: "", family: "", genus: "", seen: "all", china: false, region: "", suspicious: false, sort: sort };
     document.getElementById("q").value = "";
     document.getElementById("order").value = "";
+    document.getElementById("region").value = "";
+    document.getElementById("suspicious-only").checked = false;
     document.getElementById("china-only").checked = false;
-    for (const button of document.querySelectorAll("#seen-filter button")) {
-      button.setAttribute("aria-pressed", button.dataset.seen === "all" ? "true" : "false");
-    }
+    document.getElementById("seen-filter").value = "all";
     rebuildFamilies();
     rebuildGenera();
     recompute(true);
@@ -589,13 +624,25 @@
       state.filters.china = event.target.checked;
       recompute(true);
     });
-    document.getElementById("seen-filter").addEventListener("click", (event) => {
-      const button = event.target.closest("button[data-seen]");
-      if (!button) return;
-      state.filters.seen = button.dataset.seen;
-      for (const item of document.querySelectorAll("#seen-filter button")) {
-        item.setAttribute("aria-pressed", item === button ? "true" : "false");
-      }
+    document.getElementById("sort").addEventListener("change", (event) => {
+      state.filters.sort = event.target.value === "newest" ? "newest" : "tax";
+      recompute(true);
+    });
+    let regionTimer = 0;
+    document.getElementById("region").addEventListener("input", (event) => {
+      window.clearTimeout(regionTimer);
+      regionTimer = window.setTimeout(() => {
+        state.filters.region = event.target.value;
+        recompute(true);
+      }, 50);
+    });
+    document.getElementById("suspicious-only").addEventListener("change", (event) => {
+      state.filters.suspicious = event.target.checked;
+      recompute(true);
+    });
+    document.getElementById("seen-filter").addEventListener("change", (event) => {
+      const value = event.target.value;
+      state.filters.seen = value === "seen" || value === "heard" || value === "unseen" ? value : "all";
       recompute(true);
     });
     document.getElementById("clear").addEventListener("click", clearFilters);
@@ -1343,8 +1390,9 @@
       root.scrollTop = 0;
       return;
     }
+    const allRecs = state.bySci.get(sci) || [];
     const recs = recordsFor(sci);
-    const status = window.WBRecords.statusForRecords(recs);
+    const status = window.WBRecords.statusForRecords(recs.length || !recordFilterActive() ? recs : allRecs);
     document.title = (sp.zh || sp.sci) + " · 观鸟工作台";
     const zh = sp.zh || "（无中文名）";
     root.append(el("h2", { class: "sp-zh" + (status === "seen" ? " is-seen" : status === "heard" ? " is-heard" : "") }, [zh]));
@@ -1397,12 +1445,19 @@
     if (photos.length) root.append(renderPlate(photos));
     else {
       const heardOnly = recs.length > 0 && recs.every((rec) => window.WBRecords.isHeardOnly(rec));
+      const filteredOut = recordFilterActive() && allRecs.length > 0 && !recs.length;
       root.append(el("p", { class: "empty-plate" }, [
-        heardOnly ? "听到的记录，没有照片。" : "还没有野外照片。",
+        heardOnly ? "听到的记录，没有照片。" : filteredOut ? "当前筛选下没有野外照片。" : "还没有野外照片。",
       ]));
     }
     root.append(el("h3", { class: "section-title" }, ["观察"]));
-    if (!recs.length) root.append(el("p", { class: "quiet" }, ["还没有观察记录。"]));
+    const filterNote = recordFilterNote();
+    if (filterNote) root.append(el("p", { class: "quiet" }, [filterNote]));
+    if (!recs.length) {
+      root.append(el("p", { class: "quiet" }, [
+        allRecs.length && recordFilterActive() ? "没有符合当前筛选的观察记录。" : "还没有观察记录。",
+      ]));
+    }
     for (const rec of recs) root.append(renderRecord(rec));
 
     root.append(el("h3", { class: "section-title" }, ["手记"]));
@@ -1779,7 +1834,8 @@
         await refreshShareFlag();
       }
       renderSession();
-      document.getElementById("tax-label").textContent = state.tax;
+      const taxLabel = document.getElementById("tax-label");
+      if (taxLabel) taxLabel.textContent = state.tax;
       document.getElementById("count-china").textContent = comma(names.length);
       const problems = [];
       if (pack.n !== 11172 || pack.parsedN !== 11172) problems.push("物种数不是 11,172");
