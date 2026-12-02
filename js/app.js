@@ -229,14 +229,15 @@
     const host = document.getElementById("session");
     host.replaceChildren();
     if (state.user) {
-      host.append(
+      const actions = el("div", { class: "session-actions" });
+      if (state.shareActive) {
+        actions.append(el("button", { type: "button", id: "revoke-share", class: "text-btn" }, ["停用只读链接"]));
+      }
+      actions.append(
         el("button", { type: "button", id: "copy-share" }, ["复制只读链接"]),
         el("button", { type: "button", id: "logout" }, ["退出"])
       );
-      if (state.shareActive) {
-        host.append(el("button", { type: "button", id: "revoke-share", class: "text-btn" }, ["停用只读链接"]));
-      }
-      host.append(el("span", { class: "who" }, [state.user.email]));
+      host.append(el("span", { class: "who" }, [state.user.email]), actions);
       host.querySelector("#logout").addEventListener("click", logout);
       host.querySelector("#copy-share").addEventListener("click", copyShare);
       const revoke = host.querySelector("#revoke-share");

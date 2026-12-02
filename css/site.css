@@ -275,15 +275,21 @@ textarea { font: inherit; color: inherit; }
 
 #session {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
+  flex-direction: column;
+  align-items: flex-end;
   gap: 8px;
   margin-top: 16px;
 }
 
+.session-actions {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+}
+
 .who {
-  flex: 1 0 auto;
-  margin-left: auto;
   max-width: 100%;
   font-family: "Dolce Vita Light", cursive;
   font-size: 12px;
