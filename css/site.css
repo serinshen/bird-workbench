@@ -285,7 +285,7 @@ textarea { font: inherit; color: inherit; }
   display: flex;
   justify-content: flex-end;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   max-width: 100%;
 }
 
@@ -343,7 +343,7 @@ textarea { font: inherit; color: inherit; }
   padding: 2px 0;
   background: none;
   color: rgba(246, 241, 230, 0.82);
-  font-size: 12px;
+  font-size: 11px;
   text-decoration: underline;
   text-underline-offset: 3px;
 }
@@ -351,6 +351,7 @@ textarea { font: inherit; color: inherit; }
 #session .text-btn:hover { background: transparent; color: #fff; }
 
 #session button {
+  flex-shrink: 0;
   background: transparent;
   border: 1px solid rgba(247, 243, 235, 0.78);
   border-radius: 2px;
@@ -360,6 +361,7 @@ textarea { font: inherit; color: inherit; }
   font-size: 11px;
   line-height: 1.45;
   letter-spacing: 0;
+  white-space: nowrap;
   cursor: pointer;
 }
 
