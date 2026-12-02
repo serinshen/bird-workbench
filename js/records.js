@@ -204,6 +204,94 @@
     return { changed: true, orphanPaths: orphan ? [path] : [] };
   }
 
+  // Comparable observation instant. Date-only records count as 00:00 on that day,
+  // so a later clock time the same day is newer. Unparseable values are blank.
+  function observationStamp(rec) {
+    var match = String((rec && rec.datetime) || "").match(/^(\d{4}-\d{2}-\d{2})(?:[T ]([01]\d|2[0-3]):([0-5]\d)(?::([0-5]\d))?)?/);
+    if (!match) return "";
+    var clock = match[2] ? match[2] + ":" + match[3] + ":" + (match[4] || "00") : "00:00:00";
+    return match[1] + "T" + clock;
+  }
+
+  function newestObservationKey(records) {
+    var best = "";
+    var list = records || [];
+    for (var i = 0; i < list.length; i++) {
+      var key = observationStamp(list[i]);
+      if (key > best) best = key;
+    }
+    return best;
+  }
+
+  // Newest observation first. Species with no dated records stay at the end,
+  // and ties keep taxonomic order (species.i).
+  function sortByNewestObservation(species, recordsForSpecies) {
+    var list = (species || []).slice();
+    var ranks = [];
+    for (var i = 0; i < list.length; i++) {
+      var recs = typeof recordsForSpecies === "function" ? recordsForSpecies(list[i]) : [];
+      ranks.push(newestObservationKey(recs));
+    }
+    var order = [];
+    for (var n = 0; n < list.length; n++) order.push(n);
+    order.sort(function (ia, ib) {
+      var ka = ranks[ia];
+      var kb = ranks[ib];
+      if (ka !== kb) {
+        if (!ka) return 1;
+        if (!kb) return -1;
+        return ka < kb ? 1 : -1;
+      }
+      var a = list[ia];
+      var b = list[ib];
+      var ai = a && typeof a.i === "number" ? a.i : ia;
+      var bi = b && typeof b.i === "number" ? b.i : ib;
+      return ai - bi;
+    });
+    var out = [];
+    for (var j = 0; j < order.length; j++) out.push(list[order[j]]);
+    return out;
+  }
+
+  function foldRegion(value) {
+    return String(value || "").replace(/[\s\u3000]+/g, "").toLowerCase();
+  }
+
+  function regionHaystack(rec) {
+    var parts = [];
+    if (rec && rec.place) parts.push(rec.place);
+    var loc = rec && rec.location;
+    if (loc && typeof loc === "object") {
+      var keys = ["place", "township", "county", "city", "province", "country"];
+      for (var i = 0; i < keys.length; i++) {
+        if (loc[keys[i]]) parts.push(loc[keys[i]]);
+      }
+    }
+    return foldRegion(parts.join("\n"));
+  }
+
+  function matchesRegion(rec, query) {
+    var folded = foldRegion(query);
+    if (!folded) return true;
+    return regionHaystack(rec).indexOf(folded) !== -1;
+  }
+
+  function visibleRecords(records, filters) {
+    var list = records || [];
+    var region = filters && filters.region ? String(filters.region).trim() : "";
+    var suspicious = !!(filters && filters.suspicious);
+    if (!region && !suspicious) return list.slice();
+    var out = [];
+    for (var i = 0; i < list.length; i++) {
+      var rec = list[i];
+      if (!rec) continue;
+      if (suspicious && !rec.suspicious) continue;
+      if (region && !matchesRegion(rec, region)) continue;
+      out.push(rec);
+    }
+    return out;
+  }
+
   function removeRecord(doc, observationId) {
     ensure(doc);
     var rec = findRecord(doc, observationId);
@@ -231,6 +319,11 @@
     tally: tally,
     compare: compare,
     sortKey: sortKey,
+    observationStamp: observationStamp,
+    newestObservationKey: newestObservationKey,
+    sortByNewestObservation: sortByNewestObservation,
+    matchesRegion: matchesRegion,
+    visibleRecords: visibleRecords,
     displayWhen: displayWhen,
     whenLine: whenLine,
     phraseLine: phraseLine,

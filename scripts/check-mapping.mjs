@@ -155,6 +155,65 @@ const frontalis = bySci.get("Phoenicurus frontalis");
 assert(frontalis.some((record) => record.detection === "heard" && record.suspicious), "heard frontalis is 可疑");
 assert(frontalis.some((record) => record.detection === "seen" && !record.suspicious), "later frontalis sighting is not 可疑");
 
+assert(WBRecords.observationStamp({ datetime: "2026-11-11T14:37:06" }) === "2026-11-11T14:37:06", "stamp keeps the clock");
+assert(WBRecords.observationStamp({ datetime: "2026-11-11" }) === "2026-11-11T00:00:00", "date-only stamp is midnight");
+assert(WBRecords.observationStamp({ datetime: "not-a-date" }) === "", "bad stamp is blank");
+assert(
+  WBRecords.newestObservationKey([
+    { datetime: "2026-11-11" },
+    { datetime: "2026-11-11T14:37:06" },
+    { datetime: "2026-10-01T23:59:00" },
+  ]) === "2026-11-11T14:37:06",
+  "newest stamp is the latest clock"
+);
+assert(WBRecords.newestObservationKey([]) === "", "no records have no newest date");
+assert(WBRecords.newestObservationKey([{ datetime: "" }]) === "", "undated record is not a date");
+
+const newestOrder = WBRecords.sortByNewestObservation(
+  [
+    { i: 2, sci: "none" },
+    { i: 0, sci: "old" },
+    { i: 4, sci: "tie-late" },
+    { i: 3, sci: "tie-early" },
+    { i: 1, sci: "new" },
+  ],
+  (sp) => ({
+    none: [],
+    old: [{ datetime: "2020-01-01" }],
+    "tie-late": [{ datetime: "2026-01-02" }],
+    "tie-early": [{ datetime: "2026-01-02T00:00:00" }],
+    new: [{ datetime: "2024-01-01" }, { datetime: "2026-11-20T08:00:00" }],
+  })[sp.sci]
+);
+assert(
+  newestOrder.map((sp) => sp.sci).join(",") === "new,tie-early,tie-late,old,none",
+  "newest observation first, ties keep taxonomic order, undated species last: " + newestOrder.map((sp) => sp.sci).join(",")
+);
+
+const shanghai = WBRecords.visibleRecords(mapped, { region: "上海" });
+assert(shanghai.length > 0 && shanghai.every((record) => WBRecords.matchesRegion(record, "上海")), "上海 region");
+assert(shanghai.every((record) => !String((record.location && record.location.place) || record.place || "").includes("肯尼亚")), "上海 hides Kenya");
+const sichuan = WBRecords.visibleRecords(mapped, { region: " 四 川 " });
+assert(sichuan.length > 0 && sichuan.every((record) => WBRecords.matchesRegion(record, "四川")), "四川 folds spaces");
+assert(WBRecords.matchesRegion({ place: "四川唐家河" }, "唐家河"), "place substring");
+assert(WBRecords.matchesRegion({ location: { province: "四川省", place: "石门子村" } }, "四川"), "province");
+assert(!WBRecords.matchesRegion({ location: { note: "seen in Sichuan", place: "肯尼亚" }, place: "肯尼亚" }, "四川"), "notes are not a region");
+assert(WBRecords.visibleRecords(mapped, { region: "   " }).length === mapped.length, "blank region keeps every record");
+
+const suspiciousOnly = WBRecords.visibleRecords(mapped, { suspicious: true });
+assert(suspiciousOnly.length === suspiciousIds.length && suspiciousOnly.every((record) => record.suspicious), "可疑 filter");
+const sichuanSuspicious = WBRecords.visibleRecords(mapped, { region: "四川", suspicious: true });
+assert(sichuanSuspicious.length > 0, "四川 has a 可疑 record");
+assert(sichuanSuspicious.every((record) => record.suspicious && WBRecords.matchesRegion(record, "四川")), "region and 可疑 together");
+assert(
+  WBRecords.visibleRecords(bySci.get("Phoenicurus frontalis"), { suspicious: true }).every((record) => record.suspicious),
+  "species page would hide the later sighting"
+);
+assert(
+  WBRecords.visibleRecords(bySci.get("Phoenicurus frontalis"), { region: "肯尼亚" }).length === 0,
+  "frontalis has no Kenya record"
+);
+
 const species = [
   { sci: "A" },
   { sci: "B" },
@@ -264,8 +323,19 @@ for (const file of uiFiles) {
   const text = readFileSync(join(root, file), "utf8");
   for (const word of banned) assert(!text.includes(word), file + " contains " + word);
 }
-assert(readFileSync(join(root, "index.html"), "utf8").includes('href="/species-archive/"'), "sidebar archive path");
-assert(!readFileSync(join(root, "index.html"), "utf8").includes("github.io/species-archive"), "sidebar archive host");
+const pageHtml = readFileSync(join(root, "index.html"), "utf8");
+assert(pageHtml.includes('href="/species-archive/"'), "sidebar archive path");
+assert(pageHtml.includes("物种卡片"), "nav label 物种卡片");
+assert(!pageHtml.includes("晨间物种卡</a>"), "nav no longer says 晨间物种卡");
+assert(!pageHtml.includes("github.io/species-archive"), "sidebar archive host");
+assert(pageHtml.includes("MY BIRDING NOTEBOOK"), "eyebrow");
+assert(pageHtml.includes("世界总鸟种数") && pageHtml.includes("中国总鸟种数") && pageHtml.includes("我已发现"), "sidebar totals");
+assert(pageHtml.includes("仅听到") && pageHtml.includes("未发现"), "kept heard and unseen counts");
+assert(pageHtml.includes('id="sort"') && pageHtml.includes("最近观察") && pageHtml.includes("分类顺序"), "newest sort option");
+assert(pageHtml.includes('id="region"') && pageHtml.includes('id="suspicious-only"'), "region and 可疑 filters");
+assert(!/[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}/.test(pageHtml), "no login email in the page");
+const sideCss = readFileSync(join(root, "css/site.css"), "utf8");
+assert(sideCss.includes("#554938") && sideCss.includes("#CBBE65") && sideCss.includes("#B0DE63") && sideCss.includes("#F7F3EB"), "sidebar colors");
 assert(readFileSync(join(root, "js/app.js"), "utf8").includes('"/species-archive/#"'), "species archive path");
 assert(!readFileSync(join(root, "js/app.js"), "utf8").includes("github.io/species-archive"), "species archive host");
 assert(!readFileSync(join(root, "css/site.css"), "utf8").includes("#nav-cards::after"), "archive link stays on this site");
