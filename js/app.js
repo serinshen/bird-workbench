@@ -231,12 +231,12 @@
     if (state.user) {
       host.append(
         el("button", { type: "button", id: "copy-share" }, ["复制只读链接"]),
-        el("button", { type: "button", id: "logout" }, ["退出"]),
-        el("span", { class: "who" }, [state.user.email])
+        el("button", { type: "button", id: "logout" }, ["退出"])
       );
       if (state.shareActive) {
         host.append(el("button", { type: "button", id: "revoke-share", class: "text-btn" }, ["停用只读链接"]));
       }
+      host.append(el("span", { class: "who" }, [state.user.email]));
       host.querySelector("#logout").addEventListener("click", logout);
       host.querySelector("#copy-share").addEventListener("click", copyShare);
       const revoke = host.querySelector("#revoke-share");
@@ -367,28 +367,28 @@
     }
   }
 
+  function seenOption(value) {
+    return document.querySelector('#seen-filter option[value="' + value + '"]');
+  }
+
   function renderCounts() {
-    const seenBtn = document.querySelector('#seen-filter button[data-seen="seen"]');
-    const heardBtn = document.querySelector('#seen-filter button[data-seen="heard"]');
-    const unseenBtn = document.querySelector('#seen-filter button[data-seen="unseen"]');
+    const seenOpt = seenOption("seen");
+    const heardOpt = seenOption("heard");
+    const unseenOpt = seenOption("unseen");
     document.getElementById("count-total").textContent = state.species.length ? comma(state.species.length) : "—";
     if (!state.libraryOk) {
       document.getElementById("count-seen").textContent = "—";
-      document.getElementById("count-heard").textContent = "—";
-      document.getElementById("count-unseen").textContent = "—";
-      if (seenBtn) seenBtn.textContent = "已发现";
-      if (heardBtn) heardBtn.textContent = "仅听到";
-      if (unseenBtn) unseenBtn.textContent = "未发现";
+      if (seenOpt) seenOpt.textContent = "已发现";
+      if (heardOpt) heardOpt.textContent = "仅听到";
+      if (unseenOpt) unseenOpt.textContent = "未发现";
       return;
     }
     const life = lifeCensus();
     document.getElementById("count-seen").textContent = comma(life.seen);
-    document.getElementById("count-heard").textContent = comma(life.heard);
-    document.getElementById("count-unseen").textContent = comma(life.unseen);
     const counts = census();
-    if (seenBtn) seenBtn.textContent = "已发现 " + comma(counts.seen);
-    if (heardBtn) heardBtn.textContent = "仅听到 " + comma(counts.heard);
-    if (unseenBtn) unseenBtn.textContent = "未发现 " + comma(counts.unseen);
+    if (seenOpt) seenOpt.textContent = "已发现 " + comma(counts.seen);
+    if (heardOpt) heardOpt.textContent = "仅听到 " + comma(counts.heard);
+    if (unseenOpt) unseenOpt.textContent = "未发现 " + comma(counts.unseen);
   }
 
   function renderRecent() {
@@ -586,9 +586,7 @@
     document.getElementById("region").value = "";
     document.getElementById("suspicious-only").checked = false;
     document.getElementById("china-only").checked = false;
-    for (const button of document.querySelectorAll("#seen-filter button")) {
-      button.setAttribute("aria-pressed", button.dataset.seen === "all" ? "true" : "false");
-    }
+    document.getElementById("seen-filter").value = "all";
     rebuildFamilies();
     rebuildGenera();
     recompute(true);
@@ -641,13 +639,9 @@
       state.filters.suspicious = event.target.checked;
       recompute(true);
     });
-    document.getElementById("seen-filter").addEventListener("click", (event) => {
-      const button = event.target.closest("button[data-seen]");
-      if (!button) return;
-      state.filters.seen = button.dataset.seen;
-      for (const item of document.querySelectorAll("#seen-filter button")) {
-        item.setAttribute("aria-pressed", item === button ? "true" : "false");
-      }
+    document.getElementById("seen-filter").addEventListener("change", (event) => {
+      const value = event.target.value;
+      state.filters.seen = value === "seen" || value === "heard" || value === "unseen" ? value : "all";
       recompute(true);
     });
     document.getElementById("clear").addEventListener("click", clearFilters);
